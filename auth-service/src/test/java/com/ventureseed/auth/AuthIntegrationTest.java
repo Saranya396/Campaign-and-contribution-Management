@@ -1,9 +1,11 @@
 package com.ventureseed.auth;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +22,9 @@ class AuthIntegrationTest {
 
     @Autowired
     ObjectMapper mapper;
+
+    @Autowired
+    AuthService service;
 
     @Test
     void registrationLoginAndRoleDenialWork() throws Exception {
@@ -100,5 +105,73 @@ class AuthIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registerJson))
                 .andExpect(status().isConflict());
+    }    @Test
+    void contributorCanDeactivateAndReactivateTheirExistingProfile() throws Exception {
+        String email = "self-deactivate-" + System.nanoTime() + "@example.test";
+        String registerJson = """
+                {"name":"Self Service User","email":"%s","password":"Password123!","role":"CONTRIBUTOR"}
+                """.formatted(email);
+        mvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registerJson))
+                .andExpect(status().isOk());
+
+        String loginJson = """
+                {"email":"%s","password":"Password123!"}
+                """.formatted(email);
+        String loginBody = mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginJson))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode login = mapper.readTree(loginBody);
+        String token = login.get("accessToken").asText();
+        long userId = login.get("userId").asLong();
+
+        mvc.perform(delete("/api/auth/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        String activeStatus = mvc.perform(get("/internal/auth/users/" + userId + "/active")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        org.junit.jupiter.api.Assertions.assertEquals("false", activeStatus);
+        mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginJson))
+                .andExpect(status().isUnauthorized());
+
+        mvc.perform(post("/api/auth/reactivate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginJson))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginJson))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void selfDeactivationRequiresBearerToken() throws Exception {
+        mvc.perform(delete("/api/auth/me")).andExpect(status().isUnauthorized());
+    }    @Test
+    void accountDeactivatedByAdminCannotSelfReactivate() throws Exception {
+        String email = "admin-deactivated-" + System.nanoTime() + "@example.test";
+        String registerJson = """
+                {"name":"Disabled User","email":"%s","password":"Password123!","role":"CREATOR"}
+                """.formatted(email);
+        String response = mvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registerJson))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        long userId = mapper.readTree(response).get("userId").asLong();
+        service.deactivate(userId);
+
+        mvc.perform(post("/api/auth/reactivate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"Password123!"}
+                                """.formatted(email)))
+                .andExpect(status().isForbidden());
     }
 }

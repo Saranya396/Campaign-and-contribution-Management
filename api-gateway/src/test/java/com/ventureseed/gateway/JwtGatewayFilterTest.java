@@ -75,7 +75,28 @@ class JwtGatewayFilterTest {
         assertEquals(1, forwarded.get());
         assertNull(exchange.getResponse().getStatusCode());
     }
+    @Test
+    void deactivatedAccountCannotUseAnExistingToken() {
+        filter = new JwtGatewayFilter(SECRET, (userId, bearer) -> Mono.just(false));
+        AtomicInteger forwarded = new AtomicInteger();
+        MockServerWebExchange exchange = exchange(
+                HttpMethod.GET, "/api/campaigns", token("CONTRIBUTOR", Instant.now().plusSeconds(300)));
+        invoke(exchange, forwarded);
+        assertEquals(0, forwarded.get());
+        assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+    }
 
+    @Test
+    void gatewayFailsClosedWhenAccountStatusCannotBeChecked() {
+        filter = new JwtGatewayFilter(SECRET,
+                (userId, bearer) -> Mono.error(new IllegalStateException("Auth Service is unavailable")));
+        AtomicInteger forwarded = new AtomicInteger();
+        MockServerWebExchange exchange = exchange(
+                HttpMethod.GET, "/api/campaigns", token("CONTRIBUTOR", Instant.now().plusSeconds(300)));
+        invoke(exchange, forwarded);
+        assertEquals(0, forwarded.get());
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exchange.getResponse().getStatusCode());
+    }
     private void invoke(ServerWebExchange exchange, AtomicInteger forwarded) {
         filter.filter(exchange, ignored -> {
             forwarded.incrementAndGet();

@@ -5,6 +5,7 @@ import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 import java.util.Set;
 import javax.crypto.SecretKey;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,9 +28,17 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
     private static final Set<String> CONTRIBUTORS = Set.of("CREATOR", "CONTRIBUTOR");
 
     private final SecretKey signingKey;
+    private final AccountStatusVerifier accountStatusVerifier;
 
-    public JwtGatewayFilter(@Value("${security.jwt.secret}") String secret) {
+    public JwtGatewayFilter(
+            @Value("${security.jwt.secret}") String secret,
+            AccountStatusVerifier accountStatusVerifier) {
         this.signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        this.accountStatusVerifier = accountStatusVerifier;
+    }
+
+    JwtGatewayFilter(String secret) {
+        this(secret, (userId, bearerToken) -> Mono.just(true));
     }
 
     @Override
@@ -61,10 +70,27 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
         }
 
         String role = claims.get("role", String.class);
+        String userId = claims.getSubject();
+        if (role == null || userId == null || userId.isBlank()) {
+            return writeError(exchange, HttpStatus.UNAUTHORIZED, "Bearer token does not contain user identity and role");
+        }
         if (!isAllowed(path, exchange.getRequest().getMethod(), role)) {
             return writeError(exchange, HttpStatus.FORBIDDEN, "Your role is not allowed to perform this action");
         }
-        return chain.filter(exchange);
+
+        Mono<Optional<Boolean>> activeCheck = accountStatusVerifier.isActive(userId, authorization)
+                .map(Optional::of)
+                .onErrorResume(error -> Mono.just(Optional.empty()));
+        return activeCheck.flatMap(result -> {
+            if (result.isEmpty()) {
+                return writeError(exchange, HttpStatus.SERVICE_UNAVAILABLE,
+                        "Account status could not be verified; try again when Auth Service is available");
+            }
+            if (!result.get()) {
+                return writeError(exchange, HttpStatus.UNAUTHORIZED, "This account is deactivated");
+            }
+            return chain.filter(exchange);
+        });
     }
 
     private boolean isPublicSwaggerPath(String path) {
@@ -76,8 +102,8 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
                 || path.equals("/contribution/v3/api-docs")
                 || path.equals("/payment/v3/api-docs");
     }
+
     private boolean isAllowed(String path, HttpMethod method, String role) {
-        if (role == null) return false;
         if (path.startsWith("/api/admin/")) return "ADMIN".equals(role);
         if (path.equals("/api/campaigns") && HttpMethod.POST.equals(method)) return CAMPAIGN_WRITERS.contains(role);
         if (path.startsWith("/api/campaigns/") &&
@@ -97,4 +123,3 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
         return exchange.getResponse().writeWith(Mono.just(buffer));
     }
 }
-

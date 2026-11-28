@@ -60,6 +60,29 @@ public class ContributionController {
         return service.history(Long.valueOf(authentication.getName()));
     }
 
+    @GetMapping("/campaign/{id}/stats")
+    @Operation(
+            summary = "View statistics for an owned campaign",
+            description = "Returns successful contribution count, unique contributor count, total raised, and averages. CREATOR must own the campaign; ADMIN may view any campaign.",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponse(responseCode = "200", description = "Campaign statistics returned")
+    @ApiResponse(responseCode = "401", description = "Bearer token is missing, invalid, or expired")
+    @ApiResponse(responseCode = "403", description = "Campaign owner or ADMIN role required")
+    @ApiResponse(responseCode = "404", description = "Campaign does not exist")
+    public ContributionDtos.CampaignStats stats(
+            @Parameter(description = "Numeric campaign ID") @PathVariable("id") Long id,
+            Authentication authentication,
+            HttpServletRequest servletRequest) {
+        boolean admin = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+        boolean creator = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_CREATOR".equals(authority.getAuthority()));
+        if (!admin && !creator) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Creator or admin role required");
+        }
+        return service.statsForCampaign(id, Long.valueOf(authentication.getName()), admin,
+                servletRequest.getHeader("Authorization"));
+    }
     @GetMapping("/campaign/{id}")
     @Operation(
             summary = "View contributors to a campaign",
