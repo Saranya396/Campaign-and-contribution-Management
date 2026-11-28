@@ -1,0 +1,1 @@
+package com.ventureseed.payment; import jakarta.validation.constraints.*; import java.math.BigDecimal;  public class PaymentDtos {public record Process(@NotNull Long contributionId,@NotNull @DecimalMin("0.01") BigDecimal amount,boolean simulateFailure){} public record Result(Long paymentId,Long contributionId,String status,String message){} }

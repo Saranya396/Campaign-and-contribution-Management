@@ -1,0 +1,1 @@
+package com.ventureseed.campaign; import org.springframework.data.jpa.repository.JpaRepository; import java.util.*; public interface FundingReservationRepository extends JpaRepository<FundingReservation,Long>{List<FundingReservation> findByCampaignIdAndStatus(Long id,String status);Optional<FundingReservation> findByContributionId(Long id);}
