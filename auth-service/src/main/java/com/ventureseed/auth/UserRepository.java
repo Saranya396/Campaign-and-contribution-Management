@@ -1,0 +1,1 @@
+package com.ventureseed.auth; import org.springframework.data.jpa.repository.JpaRepository; import java.util.*; public interface UserRepository extends JpaRepository<UserAccount,Long>{ Optional<UserAccount> findByEmailIgnoreCase(String email); List<UserAccount> findAllByRoleIn(List<Role> roles); }

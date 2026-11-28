@@ -1,0 +1,13 @@
+C:\Users\ADMIN\Documents\PS_42\auth-service\src\main\java\com\ventureseed\auth\AdminBootstrap.java
+C:\Users\ADMIN\Documents\PS_42\auth-service\src\main\java\com\ventureseed\auth\AuthController.java
+C:\Users\ADMIN\Documents\PS_42\auth-service\src\main\java\com\ventureseed\auth\AuthDtos.java
+C:\Users\ADMIN\Documents\PS_42\auth-service\src\main\java\com\ventureseed\auth\AuthService.java
+C:\Users\ADMIN\Documents\PS_42\auth-service\src\main\java\com\ventureseed\auth\AuthServiceApplication.java
+C:\Users\ADMIN\Documents\PS_42\auth-service\src\main\java\com\ventureseed\auth\JwtRequestFilter.java
+C:\Users\ADMIN\Documents\PS_42\auth-service\src\main\java\com\ventureseed\auth\JwtService.java
+C:\Users\ADMIN\Documents\PS_42\auth-service\src\main\java\com\ventureseed\auth\OpenApiConfig.java
+C:\Users\ADMIN\Documents\PS_42\auth-service\src\main\java\com\ventureseed\auth\Role.java
+C:\Users\ADMIN\Documents\PS_42\auth-service\src\main\java\com\ventureseed\auth\SecurityConfig.java
+C:\Users\ADMIN\Documents\PS_42\auth-service\src\main\java\com\ventureseed\auth\ServiceSecurityConfig.java
+C:\Users\ADMIN\Documents\PS_42\auth-service\src\main\java\com\ventureseed\auth\UserAccount.java
+C:\Users\ADMIN\Documents\PS_42\auth-service\src\main\java\com\ventureseed\auth\UserRepository.java

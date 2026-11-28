@@ -1,0 +1,11 @@
+package com.ventureseed.auth;
+import org.springframework.security.crypto.password.PasswordEncoder; import org.springframework.stereotype.Service; import org.springframework.web.server.ResponseStatusException; import org.springframework.http.HttpStatus; import java.util.*;
+@Service public class AuthService {
+ private final UserRepository users; private final PasswordEncoder encoder; private final JwtService jwt;
+ public AuthService(UserRepository u,PasswordEncoder e,JwtService j){users=u;encoder=e;jwt=j;}
+ public AuthDtos.Profile register(AuthDtos.Register in){Role role=in.role(); if(role==Role.ADMIN) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"ADMIN accounts are provisioned by an administrator"); if(users.findByEmailIgnoreCase(in.email()).isPresent()) throw new ResponseStatusException(HttpStatus.CONFLICT,"Email already registered"); UserAccount u=users.save(new UserAccount(in.name(),in.gender(),in.email().toLowerCase(Locale.ROOT),encoder.encode(in.password()),role)); return profile(u);}
+ public AuthDtos.Token login(AuthDtos.Login in){UserAccount u=users.findByEmailIgnoreCase(in.email()).orElseThrow(()->new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Invalid email or password")); if(!u.isActive()||!encoder.matches(in.password(),u.getPasswordHash())) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Invalid email or password or account inactive"); return new AuthDtos.Token(jwt.issue(u),"Bearer",jwt.ttl()/1000,u.getId(),u.getRole().name());}
+ public List<AuthDtos.Profile> people(){return users.findAllByRoleIn(List.of(Role.CREATOR,Role.CONTRIBUTOR)).stream().map(this::profile).toList();}
+ public void deactivate(Long id){UserAccount u=users.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"User not found")); if(u.getRole()==Role.ADMIN) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Cannot deactivate admin through this endpoint"); u.deactivate();users.save(u);}
+ private AuthDtos.Profile profile(UserAccount u){return new AuthDtos.Profile(u.getId(),u.getName(),u.getEmail(),u.getRole().name(),u.isActive());}
+}
