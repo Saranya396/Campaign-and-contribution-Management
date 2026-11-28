@@ -72,3 +72,5 @@ See docs/API_REFERENCE.md for endpoint methods, bearer-token requirements, role 
 
 - Creators and Contributors can deactivate their own profiles with `DELETE /api/auth/me`. Auth Service preserves their account and history; the Gateway checks account status before protected API calls and rejects the old token. `POST /api/auth/reactivate` restores the same account after verifying its email/password; log in again for a fresh token. Admin accounts cannot self-deactivate.
 - Campaign owners can call `GET /api/contributions/campaign/{campaignId}/stats` to see successful contribution count, distinct contributor count, total raised, and averages. Failed contributions are excluded. Admin can view any campaign; Creators can view only their own.
+## Docker Desktop
+See docs/docker-desktop.md for local Compose setup, Postman/Swagger URLs, database setup, and a campaign-service scaling demonstration.
