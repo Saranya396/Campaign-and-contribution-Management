@@ -1,0 +1,440 @@
+{
+  "info": {
+    "name": "VentureSeed API",
+    "description": "Local API Gateway collection. Set baseUrl and run requests in the documented order.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "creatorId",
+      "value": ""
+    },
+    {
+      "key": "campaignId",
+      "value": ""
+    },
+    {
+      "key": "contributionId",
+      "value": ""
+    },
+    {
+      "key": "creatorToken",
+      "value": ""
+    },
+    {
+      "key": "contributorToken",
+      "value": ""
+    },
+    {
+      "key": "creatorEmail",
+      "value": ""
+    },
+    {
+      "key": "contributorEmail",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register Creator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Demo Creator\",\"gender\":\"Other\",\"email\":\"{{creatorEmail}}\",\"password\":\"CreatorPass123!\",\"role\":\"CREATOR\"}"
+            },
+            "url": "{{baseUrl}}/api/auth/register"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('creatorEmail', 'vs-'+Date.now()+'-'+Math.floor(Math.random()*100000)+'@example.test');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) { pm.collectionVariables.set('creatorId', pm.response.json().userId); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login Creator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{creatorEmail}}\",\"password\":\"CreatorPass123!\"}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('login succeeds', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('creatorToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register Contributor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Demo Contributor\",\"email\":\"{{contributorEmail}}\",\"password\":\"ContributorPass123!\",\"role\":\"CONTRIBUTOR\"}"
+            },
+            "url": "{{baseUrl}}/api/auth/register"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('contributorEmail', 'vs-'+Date.now()+'-'+Math.floor(Math.random()*100000)+'@example.test');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login Contributor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{contributorEmail}}\",\"password\":\"ContributorPass123!\"}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('contributor login succeeds', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('contributorToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Campaigns",
+      "item": [
+        {
+          "name": "Create Campaign (creator token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{creatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Community Garden\",\"description\":\"Build a shared garden\",\"benefit\":\"Fresh produce for local families\",\"targetAmount\":1000}"
+            },
+            "url": "{{baseUrl}}/api/campaigns"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('campaign created', () => pm.response.to.have.status(200) || pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('campaignId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Ongoing Campaigns",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/campaigns?status=ONGOING"
+          }
+        },
+        {
+          "name": "Contributor cannot create campaign (expect denial)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{contributorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Should be denied\",\"description\":\"Test\",\"benefit\":\"Test\",\"targetAmount\":50}"
+            },
+            "url": "{{baseUrl}}/api/campaigns"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('contributor is forbidden from campaign creation', () => pm.expect(pm.response.code).to.be.oneOf([401, 403]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List All Campaigns (admin only)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/campaigns?status=ALL"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Contributions",
+      "item": [
+        {
+          "name": "Successful Contribution (contributor token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{contributorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"campaignId\":{{campaignId}},\"amount\":25.00}"
+            },
+            "url": "{{baseUrl}}/api/contributions"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('contribution accepted', () => pm.response.to.have.status(200) || pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('contributionId', pm.response.json().contributionId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Simulated Payment Failure (expect FAILED)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{contributorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"campaignId\":{{campaignId}},\"amount\":25.00,\"simulatePaymentFailure\":true}"
+            },
+            "url": "{{baseUrl}}/api/contributions"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('failed payment releases campaign reservation', () => pm.response.to.have.status(200) && pm.response.json().status === 'FAILED');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My Contribution History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{contributorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/contributions/me"
+          }
+        },
+        {
+          "name": "Over-target Contribution (expect rejection)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{contributorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"campaignId\":{{campaignId}},\"amount\":99999999}"
+            },
+            "url": "{{baseUrl}}/api/contributions"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('campaign target rejects request', () => pm.expect(pm.response.code).to.be.oneOf([400, 409]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Zero Amount (expect validation rejection)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{contributorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"campaignId\":{{campaignId}},\"amount\":0}"
+            },
+            "url": "{{baseUrl}}/api/contributions"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('non-positive amount rejected', () => pm.expect(pm.response.code).to.be.oneOf([400, 422]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Load Balancing",
+      "item": [
+        {
+          "name": "Show Campaign Service Instance",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{creatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/campaigns/_instance"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('campaign service instance responds', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.instanceId).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

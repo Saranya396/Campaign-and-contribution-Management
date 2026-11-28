@@ -1,0 +1,2 @@
+# Run locally without Docker
+Follow the STS steps in the root README. PostgreSQL must be running on port 5433. Create the four databases once; Flyway creates tables when each service starts. Start Eureka first and Gateway last. Use Postman against port 8080. If a service fails to register, check its Eureka URL and that 8761 is already running. If startup fails at the datasource, check database name, port, user and `DB_PASSWORD`.
