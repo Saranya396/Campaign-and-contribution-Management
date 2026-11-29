@@ -51,7 +51,7 @@ Campaign updates and closure check ownership in the service. Account deletion is
 
 Contribution Service validates a positive amount, creates a pending record and requests a locked funding reservation from Campaign Service. Campaign checks collected plus reserved plus requested amount against the target. Payment Service records an idempotent simulated result. On success, Campaign finalizes the reservation and updates the total/status; on failure, the reservation is released. The end-to-end flow uses synchronous REST calls and compensation; it is a teaching/demo design, not a replacement for a production outbox, durable retries, or a real payment provider.
 
-## Testing and 10-mark evidence
+## Testing
 
 Run **Maven → Update Project**, then **Run As → Maven test** on the root project in STS. The modules contain test dependencies; add/extend service and end-to-end test cases for successful login, invalid/expired token, role denial, ownership denial, positive contribution, over-target rejection, payment idempotency/failure, and completion at target. Capture the Postman run and Eureka dashboard for demonstration. The rubric screenshot also has a MOOCs criterion: certificates and LMS submission must be completed separately by the student.
 
