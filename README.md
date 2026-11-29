@@ -37,7 +37,7 @@ The four default database URLs use localhost:5433. Demo admin login: `admin@vent
 
 Import `postman/VentureSeed.postman_collection.json`. The collection saves separate `creatorToken` and `contributorToken` values plus `creatorId`, `campaignId`, and `contributionId` (all generated record IDs are numeric). Run the requests in order: register/login creator, create campaign, register/login contributor, create contribution, then view contribution history. Registration generates a unique email on each run, so the demo can be repeated without manually changing the email. The collection includes examples for invalid amount, over-target rejection, and `simulatePaymentFailure: true` to verify payment failure and reservation release. Set the collection `baseUrl` to `http://localhost:8080`.
 
-Open the **single combined Swagger UI** at `http://localhost:8080/swagger-ui.html` after all services are running. Select Auth, Campaigns, Contributions, or Payments from the API dropdown. Use the login response accessToken with the Swagger Authorize button for protected requests. Individual service Swagger pages remain available on ports 8081–8084.
+Open the **single combined Swagger UI** at `http://localhost:8080/swagger-ui.html` after all services are running. Select Auth, Campaigns, Contributions, or Payments from the API dropdown. Use the login response accessToken with the Swagger Authorize button for protected requests. When the services run directly from STS, individual service Swagger pages are also available on ports 8081–8084; under Docker Compose only the gateway is published.
 
 ## Roles
 
@@ -72,5 +72,9 @@ See docs/API_REFERENCE.md for endpoint methods, bearer-token requirements, role 
 
 - Creators and Contributors can deactivate their own profiles with `DELETE /api/auth/me`. Auth Service preserves their account and history; the Gateway checks account status before protected API calls and rejects the old token. `POST /api/auth/reactivate` restores the same account after verifying its email/password; log in again for a fresh token. Admin accounts cannot self-deactivate.
 - Campaign owners can call `GET /api/contributions/campaign/{campaignId}/stats` to see successful contribution count, distinct contributor count, total raised, and averages. Failed contributions are excluded. Admin can view any campaign; Creators can view only their own.
-## Docker Desktop
-See docs/docker-desktop.md for local Compose setup, Postman/Swagger URLs, database setup, and a campaign-service scaling demonstration.
+## Docker Compose deployment
+
+    cp .env.example .env      # then change the secrets in .env
+    docker compose up --build -d
+
+When `docker compose ps` shows every service as healthy, open Swagger UI at http://localhost:8080/swagger-ui.html and the Eureka dashboard at http://localhost:8761. See docs/docker-desktop.md for configuration, ports, remote-server access, scaling and data reset.

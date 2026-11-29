@@ -1,3 +1,46 @@
+# VentureSeed stack: PostgreSQL, Eureka, four business services and the API Gateway.
+#
+#   cp .env.example .env    # then change every secret in .env
+#   docker compose up --build -d
+#
+# Swagger UI (all APIs):  http://localhost:${GATEWAY_PORT:-8080}/swagger-ui.html
+# Eureka dashboard:       http://localhost:${EUREKA_PORT:-8761}
+#
+# Only the gateway is published on every network interface. Eureka and
+# PostgreSQL are bound to 127.0.0.1 so they are reachable from this machine only,
+# and the business services are reachable only through the gateway.
+
+x-java-service: &java-service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+  deploy:
+    resources:
+      limits:
+        memory: ${SERVICE_MEMORY_LIMIT:-768m}
+
+x-healthcheck-timing: &healthcheck-timing
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 60s
+
+# Shorter discovery and load-balancer caches so new or scaled instances are
+# routable within seconds instead of up to a minute and a half.
+x-eureka-client-env: &eureka-client-env
+  EUREKA_URL: http://eureka-server:8761/eureka
+  EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS: "5"
+  SPRING_CLOUD_LOADBALANCER_CACHE_TTL: 5s
+
+x-business-depends-on: &business-depends-on
+  postgres:
+    condition: service_healthy
+  eureka-server:
+    condition: service_healthy
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -6,134 +49,138 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?Copy .env.example to .env and set POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports:
-      - "5434:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
     volumes:
       - ventureseed-postgres:/var/lib/postgresql/data
       - ./database/create-databases.sql:/docker-entrypoint-initdb.d/01-create-databases.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d postgres"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d postgres"]
       interval: 5s
       timeout: 5s
       retries: 20
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   eureka-server:
+    <<: *java-service
     build:
       context: .
-      dockerfile: Dockerfile
       args:
         SERVICE_MODULE: eureka-server
     image: ventureseed/eureka-server:local
+    environment:
+      EUREKA_SERVER_ENABLESELFPRESERVATION: "false"
+      EUREKA_SERVER_RESPONSECACHEUPDATEINTERVALMS: "5000"
     ports:
-      - "8761:8761"
-    restart: unless-stopped
+      - "127.0.0.1:${EUREKA_PORT:-8761}:8761"
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8761/actuator/health || exit 1"]
 
   auth-service:
+    <<: *java-service
     build:
       context: .
-      dockerfile: Dockerfile
       args:
         SERVICE_MODULE: auth-service
     image: ventureseed/auth-service:local
     environment:
-      EUREKA_URL: http://eureka-server:8761/eureka
+      <<: *eureka-client-env
       DB_URL: jdbc:postgresql://postgres:5432/ventureseed_auth
       DB_USERNAME: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@ventureseed.local}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      eureka-server:
-        condition: service_started
-    restart: on-failure
+    depends_on: *business-depends-on
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/actuator/health || exit 1"]
 
   campaign-service:
+    <<: *java-service
     build:
       context: .
-      dockerfile: Dockerfile
       args:
         SERVICE_MODULE: campaign-service
     image: ventureseed/campaign-service:local
     environment:
-      EUREKA_URL: http://eureka-server:8761/eureka
+      <<: *eureka-client-env
       DB_URL: jdbc:postgresql://postgres:5432/ventureseed_campaign
       DB_USERNAME: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      eureka-server:
-        condition: service_started
-    restart: on-failure
+    depends_on: *business-depends-on
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8082/actuator/health || exit 1"]
 
   contribution-service:
+    <<: *java-service
     build:
       context: .
-      dockerfile: Dockerfile
       args:
         SERVICE_MODULE: contribution-service
     image: ventureseed/contribution-service:local
     environment:
-      EUREKA_URL: http://eureka-server:8761/eureka
+      <<: *eureka-client-env
       DB_URL: jdbc:postgresql://postgres:5432/ventureseed_contribution
       DB_USERNAME: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      eureka-server:
-        condition: service_started
-    restart: on-failure
+    depends_on: *business-depends-on
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8083/actuator/health || exit 1"]
 
   payment-service:
+    <<: *java-service
     build:
       context: .
-      dockerfile: Dockerfile
       args:
         SERVICE_MODULE: payment-service
     image: ventureseed/payment-service:local
     environment:
-      EUREKA_URL: http://eureka-server:8761/eureka
+      <<: *eureka-client-env
       DB_URL: jdbc:postgresql://postgres:5432/ventureseed_payment
       DB_USERNAME: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      eureka-server:
-        condition: service_started
-    restart: on-failure
+    depends_on: *business-depends-on
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8084/actuator/health || exit 1"]
 
   api-gateway:
+    <<: *java-service
     build:
       context: .
-      dockerfile: Dockerfile
       args:
         SERVICE_MODULE: api-gateway
     image: ventureseed/api-gateway:local
     environment:
-      EUREKA_URL: http://eureka-server:8761/eureka
+      <<: *eureka-client-env
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
     ports:
-      - "8080:8080"
+      - "${GATEWAY_PORT:-8080}:8080"
     depends_on:
       eureka-server:
-        condition: service_started
+        condition: service_healthy
       auth-service:
-        condition: service_started
+        condition: service_healthy
       campaign-service:
-        condition: service_started
+        condition: service_healthy
       contribution-service:
-        condition: service_started
+        condition: service_healthy
       payment-service:
-        condition: service_started
-    restart: on-failure
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health || exit 1"]
 
 volumes:
   ventureseed-postgres:
