@@ -37,7 +37,18 @@ Replace the port numbers if you changed them in `.env`.
 
 In Swagger UI, pick **Auth and Users**, **Campaigns**, **Contributions** or **Payments** from the definition selector at the top right. To call protected endpoints, run `POST /api/auth/login` (the admin email and password are in `.env`), copy `accessToken` from the response, click **Authorize** and paste the token without the word `Bearer`. Every "Try it out" request goes through the gateway, so the same JWT, role and account-status checks apply as for Postman.
 
-On a remote server, open the gateway port in the firewall and browse to `http://<server-address>:8080/swagger-ui.html`. Eureka and PostgreSQL are bound to `127.0.0.1` on the host and are not reachable from other machines; use an SSH tunnel (for example `ssh -L 8761:localhost:8761 user@server`) to view the Eureka dashboard remotely. The business services are not published at all and are only reachable through the gateway.
+Host ports come from `docker-compose.override.yml`, which `docker compose` loads automatically. `docker-compose.yml` itself publishes no ports, so platforms that run it with `-f docker-compose.yml` (such as Coolify, below) never clash with ports already used on the server.
+
+On a plain remote server, open the gateway port in the firewall and browse to `http://<server-address>:8080/swagger-ui.html`. Eureka and PostgreSQL are bound to `127.0.0.1` on the host and are not reachable from other machines; use an SSH tunnel (for example `ssh -L 8761:localhost:8761 user@server`) to view the Eureka dashboard remotely. The business services are not published at all and are only reachable through the gateway.
+
+## Deploy with Coolify
+
+1. Create a resource from this Git repository with the **Docker Compose** build pack and Docker Compose location `/docker-compose.yml`.
+2. Under **Environment Variables**, set `POSTGRES_USER`, `POSTGRES_PASSWORD`, `JWT_SECRET` (at least 32 random characters), `ADMIN_EMAIL` and `ADMIN_PASSWORD`. The port variables are not used on Coolify.
+3. Give only the **api-gateway** service a domain, with the container port appended, for example `https://ventureseed.example.com:8080` (or click **Generate Domain** and add `:8080`). The `:8080` tells Coolify's proxy which container port to send traffic to; the public URL has no port. Leave Eureka, PostgreSQL and the business services without a domain.
+4. Deploy, then open `https://<your-domain>/swagger-ui.html`.
+
+The databases are created from `database/create-databases.sql`, which is built into the PostgreSQL image (`database/Dockerfile`), on the first start of an empty volume. If an earlier deployment already created the PostgreSQL volume without them, the services fail with `database "ventureseed_auth" does not exist`. In that case, delete that volume in Coolify (it holds no data yet) and deploy again.
 
 ## 4. Scale the campaign service (load-balancing demo)
 
@@ -52,6 +63,6 @@ Refresh the Eureka dashboard and show the three CAMPAIGN-SERVICE instances. Requ
 - Stop: `docker compose down`. PostgreSQL data stays in the `ventureseed-postgres` volume.
 - Erase all demo data and re-create the databases: `docker compose down -v` (deletes the volume contents).
 
-`database/create-databases.sql` runs only the first time the volume is created. Flyway in each service creates and migrates its own tables at startup.
+`database/create-databases.sql` is built into the PostgreSQL image and runs only the first time the volume is created. Flyway in each service creates and migrates its own tables at startup.
 
 This setup is for a demo or a single host. It serves plain HTTP: put a TLS-terminating reverse proxy (or a cloud load balancer) in front of the gateway before exposing it on the internet. The payment service is a simulator; connect a real payment provider before processing real money.

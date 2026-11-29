@@ -77,4 +77,4 @@ See docs/API_REFERENCE.md for endpoint methods, bearer-token requirements, role 
     cp .env.example .env      # then change the secrets in .env
     docker compose up --build -d
 
-When `docker compose ps` shows every service as healthy, open Swagger UI at http://localhost:8080/swagger-ui.html and the Eureka dashboard at http://localhost:8761. See docs/docker-desktop.md for configuration, ports, remote-server access, scaling and data reset.
+When `docker compose ps` shows every service as healthy, open Swagger UI at http://localhost:8080/swagger-ui.html and the Eureka dashboard at http://localhost:8761. See docs/docker-desktop.md for configuration, ports, remote-server access, Coolify deployment, scaling and data reset.

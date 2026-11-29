@@ -3,12 +3,13 @@
 #   cp .env.example .env    # then change every secret in .env
 #   docker compose up --build -d
 #
+# This file publishes no host ports, so it can run next to other stacks and behind
+# a reverse proxy such as Coolify/Traefik (route your domain to api-gateway:8080).
+# docker-compose.override.yml, which `docker compose` loads automatically when no
+# -f flag is given, publishes the ports for local and single-server use:
+#
 # Swagger UI (all APIs):  http://localhost:${GATEWAY_PORT:-8080}/swagger-ui.html
 # Eureka dashboard:       http://localhost:${EUREKA_PORT:-8761}
-#
-# Only the gateway is published on every network interface. Eureka and
-# PostgreSQL are bound to 127.0.0.1 so they are reachable from this machine only,
-# and the business services are reachable only through the gateway.
 
 x-java-service: &java-service
   restart: unless-stopped
@@ -43,16 +44,17 @@ x-business-depends-on: &business-depends-on
 
 services:
   postgres:
-    image: postgres:16-alpine
+    # postgres:16-alpine with database/create-databases.sql baked in, so the
+    # databases are created without bind-mounting a file from the repository.
+    build:
+      context: ./database
+    image: ventureseed/postgres:local
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: ${POSTGRES_USER:?Copy .env.example to .env and set POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-    ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
     volumes:
       - ventureseed-postgres:/var/lib/postgresql/data
-      - ./database/create-databases.sql:/docker-entrypoint-initdb.d/01-create-databases.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d postgres"]
       interval: 5s
@@ -75,8 +77,6 @@ services:
     environment:
       EUREKA_SERVER_ENABLESELFPRESERVATION: "false"
       EUREKA_SERVER_RESPONSECACHEUPDATEINTERVALMS: "5000"
-    ports:
-      - "127.0.0.1:${EUREKA_PORT:-8761}:8761"
     healthcheck:
       <<: *healthcheck-timing
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8761/actuator/health || exit 1"]
@@ -165,8 +165,6 @@ services:
     environment:
       <<: *eureka-client-env
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
-    ports:
-      - "${GATEWAY_PORT:-8080}:8080"
     depends_on:
       eureka-server:
         condition: service_healthy

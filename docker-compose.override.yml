@@ -1,0 +1,18 @@
+# Host ports for local and single-server use. `docker compose up` loads this file
+# automatically; deployments that pass `-f docker-compose.yml` (such as Coolify)
+# do not, and reach the gateway through their own proxy instead.
+#
+# The gateway (API + Swagger UI) is published on every interface. Eureka and
+# PostgreSQL are bound to 127.0.0.1, so only this machine can reach them.
+services:
+  api-gateway:
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+
+  eureka-server:
+    ports:
+      - "127.0.0.1:${EUREKA_PORT:-8761}:8761"
+
+  postgres:
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
