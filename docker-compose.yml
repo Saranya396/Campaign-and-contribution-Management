@@ -44,8 +44,8 @@ x-business-depends-on: &business-depends-on
 
 services:
   postgres:
-    # postgres:16-alpine with database/create-databases.sql baked in, so the
-    # databases are created without bind-mounting a file from the repository.
+    # postgres:16-alpine plus database/ensure-databases.sh, so the databases are
+    # created without bind-mounting a file from the repository.
     build:
       context: ./database
     image: ventureseed/postgres:local
@@ -56,10 +56,14 @@ services:
     volumes:
       - ventureseed-postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d postgres"]
+      # Healthy only once PostgreSQL accepts connections and every database in
+      # database/create-databases.sql exists; missing ones are created here, so
+      # this also repairs a volume left over from an earlier deployment.
+      test: ["CMD", "/usr/local/bin/ensure-databases.sh"]
       interval: 5s
-      timeout: 5s
+      timeout: 10s
       retries: 20
+      start_period: 10s
     restart: unless-stopped
     logging:
       driver: json-file
