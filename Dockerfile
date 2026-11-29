@@ -18,6 +18,6 @@ ARG SERVICE_MODULE
 RUN test -n "${SERVICE_MODULE}" || (echo "Build arg SERVICE_MODULE is required" && exit 1)
 COPY --from=build /workspace/${SERVICE_MODULE}/target/${SERVICE_MODULE}-1.0.0.jar /app/app.jar
 USER app
-EXPOSE 8080
+# Each module listens on its own server.port (gateway 8080, Eureka 8761, services 8081-8084).
 # Extra JVM flags can be supplied at runtime through JAVA_TOOL_OPTIONS.
 ENTRYPOINT ["java","-XX:MaxRAMPercentage=75.0","-jar","/app/app.jar"]
